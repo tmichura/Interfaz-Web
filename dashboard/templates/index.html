@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Go2 Vision System</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #0d1117;
+      --surface: #161b22;
+      --surface2:#1c2128;
+      --border:  #30363d;
+      --text:    #e6edf3;
+      --muted:   #8b949e;
+      --accent:  #58a6ff;
+      --green:   #3fb950;
+      --red:     #f85149;
+      --yellow:  #e3b341;
+      --r:       8px;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 { font-size: 1rem; font-weight: 700; color: var(--accent); letter-spacing: -.01em; }
+    #clock { margin-left: auto; color: var(--muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+
+    /* ── Badges ── */
+    .badge {
+      padding: 2px 9px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: .03em;
+      text-transform: uppercase;
+    }
+    .b-green  { background: #12261e; color: var(--green);  border: 1px solid #2a5c3f; }
+    .b-red    { background: #2d1117; color: var(--red);    border: 1px solid #6e1c24; }
+    .b-yellow { background: #2d2208; color: var(--yellow); border: 1px solid #6b4e0a; }
+    .b-gray   { background: #161b22; color: var(--muted);  border: 1px solid var(--border); }
+    .b-blue   { background: #0d2044; color: var(--accent); border: 1px solid #1b4e9e; }
+
+    /* ── Layout ── */
+    main {
+      display: grid;
+      grid-template-columns: 1fr 360px;
+      gap: 14px;
+      padding: 14px 20px;
+      max-width: 1400px;
+    }
+    .left  { display: flex; flex-direction: column; gap: 14px; }
+    .right { display: flex; flex-direction: column; gap: 14px; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 14px;
+    }
+    .card-title {
+      font-size: 0.7rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    /* ── Video ── */
+    .video-wrap {
+      position: relative;
+      background: #000;
+      border-radius: 6px;
+      overflow: hidden;
+      aspect-ratio: 4/3;
+    }
+    .video-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .video-pills {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* ── Stats ── */
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .stat {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .stat-val { font-size: 1.6rem; font-weight: 700; color: var(--accent); line-height: 1; }
+    .stat-val.red    { color: var(--red); }
+    .stat-val.green  { color: var(--green); }
+    .stat-lbl { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+
+    /* ── Detections list ── */
+    .det-list { display: flex; flex-direction: column; gap: 5px; max-height: 160px; overflow-y: auto; }
+    .det-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 9px;
+      border-radius: 5px;
+      background: var(--surface2);
+      border-left: 3px solid var(--border);
+      font-size: 0.8rem;
+    }
+    .det-broken { border-left-color: var(--red); }
+    .det-intact { border-left-color: var(--green); }
+    .conf-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+    .conf-bar  { width: 54px; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .conf-fill { height: 100%; background: var(--accent); border-radius: 3px; }
+    .conf-text { font-size: 0.68rem; color: var(--muted); }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 13px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter .12s;
+    }
+    .btn:hover   { filter: brightness(1.15); }
+    .btn:active  { filter: brightness(0.85); }
+    .btn:disabled{ opacity: .5; cursor: default; filter: none; }
+    .btn-blue    { background: var(--accent);  color: #000; }
+    .btn-red     { background: var(--red);     color: #fff; }
+    .btn-green   { background: var(--green);   color: #000; }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .btn-yellow  { background: var(--yellow);  color: #000; }
+    .btn-group   { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    /* ── Forms ── */
+    input[type=file], select, input[type=number] {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 5px 9px;
+      font-size: 0.8rem;
+      width: 100%;
+    }
+    .form-row { display: flex; flex-direction: column; gap: 7px; }
+    label { font-size: 0.75rem; color: var(--muted); }
+
+    /* ── Flash messages ── */
+    .flash {
+      font-size: 0.77rem;
+      padding: 5px 9px;
+      border-radius: 5px;
+      margin-top: 7px;
+      display: none;
+    }
+    .flash.ok  { background: #12261e; color: var(--green); display: block; }
+    .flash.err { background: #2d1117; color: var(--red);   display: block; }
+
+    /* ── History table ── */
+    .tbl-wrap { max-height: 200px; overflow-y: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    th { text-align: left; padding: 5px 8px; color: var(--muted); border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); }
+    td { padding: 4px 8px; border-bottom: 1px solid #21262d; }
+
+    /* ── Evidence gallery ── */
+    .gallery { display: flex; flex-wrap: wrap; gap: 6px; max-height: 190px; overflow-y: auto; }
+    .gallery a img {
+      width: 76px;
+      height: 56px;
+      object-fit: cover;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      transition: border-color .15s;
+    }
+    .gallery a img:hover { border-color: var(--accent); }
+
+    /* ── Robot state pill ── */
+    #robotStatePill { font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 12px; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--surface); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🐾 Go2 Vision System</h1>
+  <span id="badgeSim"     class="badge b-gray">—</span>
+  <span id="badgeRobot"   class="badge b-gray">Robot</span>
+  <span id="badgeVision"  class="badge b-gray">Visión</span>
+  <span id="badgeModel"   class="badge b-gray">Modelo</span>
+  <span id="clock"></span>
+</header>
+
+<main>
+  <!-- ── Columna izquierda ── -->
+  <div class="left">
+
+    <div class="card">
+      <div class="card-title">📷 Cámara en vivo</div>
+      <div class="video-wrap">
+        <img id="videoFeed" src="/api/stream" alt="stream">
+        <div class="video-pills" id="videoPills"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📋 Historial de detecciones</div>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Hora</th>
+              <th>Clase</th>
+              <th>Confianza</th>
+              <th>Centro (x,y)</th>
+            </tr>
+          </thead>
+          <tbody id="histTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── Columna derecha ── -->
+  <div class="right">
+
+    <!-- Stats -->
+    <div class="card">
+      <div class="card-title">📊 Estadísticas</div>
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="stat-val"        id="sFps">0</div>
+          <div class="stat-lbl">Frames procesados</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val"        id="sDets">0</div>
+          <div class="stat-lbl">Total detecciones</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val red"    id="sBroken">0</div>
+          <div class="stat-lbl">Objetos rotos</div>
+        </div>
+        <div class="stat">
+          <div class="stat-val green"  id="sSitdown">0</div>
+          <div class="stat-lbl">Sitdowns</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detecciones actuales -->
+    <div class="card">
+      <div class="card-title">🔍 Frame actual</div>
+      <div class="det-list" id="detList">
+        <div style="color:var(--muted);font-size:.78rem;text-align:center;padding:12px">
+          Sin detecciones
+        </div>
+      </div>
+    </div>
+
+    <!-- Control robot -->
+    <div class="card">
+      <div class="card-title">🤖 Control del robot</div>
+      <div style="margin-bottom:9px;display:flex;align-items:center;gap:8px">
+        <span style="font-size:.78rem;color:var(--muted)">Estado:</span>
+        <span id="robotStatePill" class="badge b-gray">IDLE</span>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-blue"    onclick="robotCmd('/api/robot/connect',    'Conectar')">Conectar</button>
+        <button class="btn btn-outline" onclick="robotCmd('/api/robot/disconnect', 'Desconectar')">Desconectar</button>
+        <button class="btn btn-red"     onclick="robotCmd('/api/robot/stop',       'Stop')">⛔ Stop</button>
+        <button class="btn btn-yellow"  onclick="robotCmd('/api/robot/sitdown',    'Sitdown')">🐾 Sitdown</button>
+      </div>
+      <div class="flash" id="robotFlash"></div>
+    </div>
+
+    <!-- Dataset + Upload -->
+    <div class="card">
+      <div class="card-title">📁 Dataset</div>
+      <div id="datasetInfo" style="font-size:.78rem;color:var(--muted);margin-bottom:10px">Cargando…</div>
+      <div class="form-row">
+        <label>Imágenes a subir</label>
+        <input type="file" id="uploadFiles" accept="image/*" multiple>
+        <label>Clase</label>
+        <select id="uploadClass">
+          {% for cls in classes %}
+          <option value="{{ cls }}">{{ cls }}</option>
+          {% endfor %}
+        </select>
+        <button class="btn btn-blue" onclick="uploadImages()">⬆ Subir imágenes</button>
+        <div class="flash" id="uploadFlash"></div>
+      </div>
+    </div>
+
+    <!-- Entrenamiento -->
+    <div class="card">
+      <div class="card-title">🧠 Entrenamiento</div>
+      <div id="trainInfo" style="font-size:.78rem;color:var(--muted);margin-bottom:10px">
+        Modelos disponibles: —
+      </div>
+      <div class="form-row">
+        <label>Épocas</label>
+        <input type="number" id="trainEpochs" value="{{ default_epochs }}" min="5" max="500">
+        <button class="btn btn-green" id="trainBtn" onclick="startTraining()">▶ Entrenar</button>
+        <div class="flash" id="trainFlash"></div>
+      </div>
+    </div>
+
+    <!-- Evidencias -->
+    <div class="card">
+      <div class="card-title">🖼 Evidencias guardadas</div>
+      <div class="gallery" id="gallery">
+        <div style="color:var(--muted);font-size:.78rem">Sin evidencias aún.</div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+// ─── Config ───────────────────────────────────────────────────────
+const INTACT_CLASS = "{{ intact_class }}";  // clase "sana" — el resto son defectos
+const isOk = (className) => className === INTACT_CLASS;
+
+// ─── Utils ────────────────────────────────────────────────────────
+const $  = id => document.getElementById(id);
+const qs = sel => document.querySelector(sel);
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+
+function flash(id, msg, ok) {
+  const el = $(id);
+  el.textContent = msg;
+  el.className   = `flash ${ok ? 'ok' : 'err'}`;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = 'flash'; }, 4000);
+}
+
+function setBadge(el, text, cls) {
+  el.textContent = text;
+  el.className   = `badge ${cls}`;
+}
+
+// ─── Clock ────────────────────────────────────────────────────────
+setInterval(() => {
+  $('clock').textContent = new Date().toLocaleTimeString('es-AR');
+}, 1000);
+
+// ─── Status polling ───────────────────────────────────────────────
+async function pollStatus() {
+  try {
+    const d = await api('/api/status');
+
+    // Header badges
+    setBadge($('badgeSim'), d.simulation_mode ? 'SIMULACIÓN' : 'HARDWARE',
+             d.simulation_mode ? 'b-yellow' : 'b-green');
+
+    const connected = d.robot_api?.connection_state === 'connected';
+    setBadge($('badgeRobot'), connected ? 'Robot OK' : 'Robot OFF',
+             connected ? 'b-green' : 'b-red');
+
+    setBadge($('badgeVision'), d.vision?.running ? 'Visión ON' : 'Visión OFF',
+             d.vision?.running ? 'b-green' : 'b-gray');
+
+    setBadge($('badgeModel'), d.vision?.model_loaded ? 'Modelo OK' : 'Sin modelo',
+             d.vision?.model_loaded ? 'b-blue' : 'b-gray');
+
+    // Stats
+    $('sFps').textContent    = d.vision?.frames_processed ?? 0;
+    $('sDets').textContent   = d.vision?.detections_total ?? 0;
+    $('sBroken').textContent = d.vision?.broken_total     ?? 0;
+    $('sSitdown').textContent= d.robot_stats?.total_sitdowns ?? 0;
+
+    // Robot state pill
+    const rs  = d.robot_state || 'IDLE';
+    const cls = { CONNECTED:'b-green', ERROR:'b-red', IDLE:'b-gray',
+                  COOLDOWN:'b-blue' }[rs] ?? 'b-yellow';
+    setBadge($('robotStatePill'), rs, cls);
+
+    // Dataset
+    const dc = d.dataset || {};
+    $('datasetInfo').textContent =
+      Object.entries(dc).map(([k,v]) => `${k}: ${v}`).join(' · ') || 'Sin imágenes';
+
+    // Training
+    const training = d.training_active;
+    $('trainBtn').disabled = training;
+    if (training) {
+      flash('trainFlash', '⏳ Entrenando… esto puede tardar varios minutos.', true);
+    }
+
+    // Models count
+    $('trainInfo').textContent = `Modelos disponibles: ${d.models_available ?? 0}`;
+
+  } catch(e) {
+    // silencioso — puede pasar al iniciar
+  }
+}
+
+// ─── Detecciones actuales ─────────────────────────────────────────
+async function pollDetections() {
+  try {
+    const dets = await api('/api/detections');
+    const list  = $('detList');
+    const pills = $('videoPills');
+
+    if (!dets.length) {
+      list.innerHTML  = '<div style="color:var(--muted);font-size:.78rem;text-align:center;padding:12px">Sin detecciones</div>';
+      pills.innerHTML = '';
+      return;
+    }
+
+    list.innerHTML = dets.map(d => `
+      <div class="det-item ${isOk(d.class_name) ? 'det-intact' : 'det-broken'}">
+        <span>${isOk(d.class_name) ? '🟢' : '🔴'} ${d.class_name}</span>
+        <div class="conf-wrap">
+          <div class="conf-bar"><div class="conf-fill" style="width:${d.confidence*100}%"></div></div>
+          <div class="conf-text">${(d.confidence*100).toFixed(0)}%</div>
+        </div>
+      </div>
+    `).join('');
+
+    pills.innerHTML = dets.map(d =>
+      `<span class="badge ${isOk(d.class_name) ? 'b-green' : 'b-red'}">
+         ${d.class_name} ${(d.confidence*100).toFixed(0)}%
+       </span>`
+    ).join('');
+  } catch(e) {}
+}
+
+// ─── Historial ────────────────────────────────────────────────────
+async function pollHistory() {
+  try {
+    const rows = await api('/api/history?limit=25');
+    const tb   = $('histTbody');
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="4" style="color:var(--muted);text-align:center;padding:10px">Sin historial</td></tr>';
+      return;
+    }
+    tb.innerHTML = rows.map(h => {
+      const broken = !isOk(h.class_name);
+      return `<tr>
+        <td style="color:var(--muted)">${(h.timestamp||'').slice(11)}</td>
+        <td><span style="color:${broken?'var(--red)':'var(--green)'}">●</span> ${h.class_name}</td>
+        <td>${(h.confidence*100).toFixed(0)}%</td>
+        <td style="color:var(--muted)">${h.bbox_center?.[0]??''},${h.bbox_center?.[1]??''}</td>
+      </tr>`;
+    }).join('');
+  } catch(e) {}
+}
+
+// ─── Evidencias ───────────────────────────────────────────────────
+async function pollEvidence() {
+  try {
+    const files = await api('/api/evidence');
+    const gal   = $('gallery');
+    if (!files.length) {
+      gal.innerHTML = '<div style="color:var(--muted);font-size:.78rem">Sin evidencias aún.</div>';
+      return;
+    }
+    gal.innerHTML = files.slice(0, 24).map(f =>
+      `<a href="/evidence/${f}" target="_blank">
+         <img src="/evidence/${f}" loading="lazy" title="${f}">
+       </a>`
+    ).join('');
+  } catch(e) {}
+}
+
+// ─── Robot ────────────────────────────────────────────────────────
+async function robotCmd(path, label) {
+  try {
+    const d = await api(path, { method: 'POST' });
+    flash('robotFlash', `✅ ${label} OK`, true);
+  } catch(e) {
+    flash('robotFlash', `❌ Error: ${e.message}`, false);
+  }
+}
+
+// ─── Upload ───────────────────────────────────────────────────────
+async function uploadImages() {
+  const files = $('uploadFiles').files;
+  const cls   = $('uploadClass').value;
+  if (!files.length) { flash('uploadFlash', '⚠ Seleccioná al menos una imagen.', false); return; }
+
+  let ok = 0, err = 0;
+  for (const f of files) {
+    const fd = new FormData();
+    fd.append('file', f);
+    fd.append('class_name', cls);
+    try {
+      const r = await fetch('/api/upload', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (d.success) ok++; else err++;
+    } catch { err++; }
+  }
+  flash('uploadFlash', `✅ ${ok} subida(s)${err ? ` · ❌ ${err} error(es)` : ''}`, err === 0);
+}
+
+// ─── Training ─────────────────────────────────────────────────────
+async function startTraining() {
+  if (!confirm('¿Iniciar entrenamiento? Puede tardar varios minutos.')) return;
+  const epochs = parseInt($('trainEpochs').value) || {{ default_epochs }};
+  try {
+    const d = await api('/api/train', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ epochs }),
+    });
+    flash('trainFlash', d.success ? '⏳ Entrenamiento iniciado en background…' : `❌ ${d.error}`, d.success);
+  } catch(e) {
+    flash('trainFlash', `❌ ${e.message}`, false);
+  }
+}
+
+// ─── Polling intervals ────────────────────────────────────────────
+pollStatus();
+pollDetections();
+pollHistory();
+pollEvidence();
+
+setInterval(pollStatus,     2000);
+setInterval(pollDetections,  800);
+setInterval(pollHistory,    3500);
+setInterval(pollEvidence,   6000);
+</script>
+</body>
+</html>

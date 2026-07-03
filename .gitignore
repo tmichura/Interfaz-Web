@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+data/datasets/broken_thing/*
+data/datasets/intact_thing/*
+data/models/
+data/evidence/
+data/logs/
+!data/**/.gitkeep
+runs/
+*.pt
+*.onnx
+.DS_Store

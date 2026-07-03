@@ -1,0 +1,23 @@
+version: "3.9"
+
+services:
+  go2_vision:
+    build: .
+    container_name: go2_vision
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./data:/app/data
+      - ./.env:/app/.env:ro
+    environment:
+      SIMULATION_MODE: ${SIMULATION_MODE:-true}
+      ROBOT_API_URL:   ${ROBOT_API_URL:-http://host.docker.internal:8000}
+      ROBOT_USERNAME:  ${ROBOT_USERNAME:-admin}
+      ROBOT_PASSWORD:  ${ROBOT_PASSWORD:-changeme}
+      DASHBOARD_HOST:  "0.0.0.0"
+    # Para usar webcam dentro del contenedor:
+    # devices:
+    #   - /dev/video0:/dev/video0
+    # Para hardware real (robot en la misma red):
+    # network_mode: host
+    restart: unless-stopped

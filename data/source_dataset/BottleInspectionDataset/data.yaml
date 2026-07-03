@@ -1,0 +1,6 @@
+train: train/images
+val: valid/images
+test: test/images
+
+nc: 6
+names: ['bottle', 'bad_cap', 'bad_label', 'cap_missing', 'label_missing', 'damaged_bottle']
